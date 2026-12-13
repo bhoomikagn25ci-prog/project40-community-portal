@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#15803d" />
+  <title>Project 40 – Community Renewable Energy & Waste-to-Energy Portal</title>
+  <link rel="manifest" href="./manifest.json" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans+Kannada:wght@400;600;700&display=swap');
+    body {
+      font-family: 'Inter', 'Noto Sans Kannada', 'Noto Sans Devanagari', sans-serif;
+      background-color: #f8fafc;
+      padding-bottom: 132px; /* Space for persistent floating action bar + bottom-right AI bot */
+    }
+    .tab-active {
+      background-color: #15803d;
+      color: #ffffff;
+      box-shadow: 0 4px 6px -1px rgba(21, 128, 61, 0.25);
+    }
+    .subtab-active {
+      border-bottom: 3px solid #15803d;
+      color: #15803d;
+      font-weight: 700;
+      background-color: #f0fdf4;
+    }
+    #facilityMap {
+      height: 360px;
+      width: 100%;
+      border-radius: 1rem;
+      z-index: 1;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    /* Profile Frames unlocked via Non-Cash Coin Store */
+    .frame-golden-banyan {
+      border: 2px solid #f59e0b !important;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25), 0 4px 12px rgba(21, 128, 61, 0.2);
+      background: linear-gradient(135deg, #fffbeb 0%, #f0fdf4 100%);
+    }
+    .frame-solar-lotus {
+      border: 2px solid #0d9488 !important;
+      box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.25), 0 4px 12px rgba(14, 116, 144, 0.2);
+      background: linear-gradient(135deg, #f0fdfa 0%, #ecfeff 100%);
+    }
+    /* Savings Jar Liquid Animation */
+    .jar-liquid {
+      transition: height 0.75s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes ringPulse {
+      0% { transform: scale(0.85); opacity: 0; }
+      50% { transform: scale(1.03); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-ring-pop {
+      animation: ringPulse 0.35s ease-out forwards;
+    }
+    @keyframes botPopUp {
+      0% { opacity: 0; transform: translateY(14px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-bot-pop {
+      animation: botPopUp 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- GENTLE PWA REMINDER TOAST BANNER -->
+  <div id="pwaReminderToast" class="hidden fixed top-20 right-4 z-50 max-w-sm bg-emerald-900 text-white rounded-2xl shadow-2xl border border-emerald-500/40 p-4 space-y-2.5">
+    <div class="flex items-start justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="w-8 h-8 rounded-xl bg-lime-400 text-slate-900 flex items-center justify-center font-bold shrink-0">
+          <i class="fa-solid fa-bell"></i>
+        </span>
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-lime-300">Project 40 Daily Check-In</p>
+          <p class="text-sm font-semibold text-white mt-0.5" data-i18n="pwa_reminder_msg">Quick 5-sec check: Did wet waste go into the green bin today?</p>
+        </div>
+      </div>
+      <button onclick="dismissPwaToast()" class="text-emerald-300 hover:text-white text-sm">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <div class="flex items-center justify-end gap-2 pt-1">
+      <button onclick="dismissPwaToast()" class="text-xs text-emerald-200 hover:text-white px-2.5 py-1">Later</button>
+      <button onclick="quickMicroLog(1.2, 'Family Basket'); dismissPwaToast();" class="bg-lime-400 hover:bg-lime-300 text-slate-900 font-bold text-xs px-3 py-1.5 rounded-lg">
+        Yes, Log 1.2 kg (+5 pts)
+      </button>
+    </div>
+  </div>
+
+  <!-- MICRO-LOG PROGRESS RING FEEDBACK OVERLAY -->
+  <div id="microLogRingOverlay" class="hidden fixed inset-0 pointer-events-none z-50 flex items-center justify-center">
+    <div class="bg-white/95 backdrop-blur-md border-2 border-green-600 rounded-3xl px-7 py-6 shadow-2xl flex flex-col items-center gap-2 animate-ring-pop">
+      <div class="relative w-20 h-20 flex items-center justify-center">
+        <svg class="w-20 h-20 -rotate-90" viewBox="0 0 80 80">
+          <circle cx="40" cy="40" r="34" stroke="#dcfce7" stroke-width="8" fill="none"></circle>
+          <circle id="microRingCircle" cx="40" cy="40" r="34" stroke="#15803d" stroke-width="8" fill="none"
+            stroke-dasharray="213.6" stroke-dashoffset="0" stroke-linecap="round"
+            style="transition: stroke-dashoffset 0.6s ease-out;"></circle>
+        </svg>
+        <span class="absolute text-green-700 font-extrabold text-sm">+5 pts</span>
+      </div>
+      <p id="microLogOverlayTitle" class="font-extrabold text-slate-900 text-sm">Logged 1.2 kg Wet Waste!</p>
+      <p id="microLogOverlaySub" class="text-xs text-emerald-700 font-semibold">+₹48 Compost Value • Streak Updated 🔥</p>
+    </div>
+  </div>
+
+  <!-- TOP HEADER -->
+  <header class="bg-gradient-to-r from-green-800 via-emerald-700 to-teal-700 text-white shadow-lg sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="bg-white/20 p-2.5 rounded-xl backdrop-blur-sm">
+          <i class="fa-solid fa-seedling text-2xl text-lime-300"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight" data-i18n="portal_title">Project 40 Portal</h1>
+            <span class="text-xs bg-lime-400/20 text-lime-200 border border-lime-300/30 px-2 py-0.5 rounded-full font-medium">Offline PWA</span>
+          </div>
+          <p class="text-xs text-green-100" data-i18n="portal_subtitle">Community Renewable Energy & Smart Waste-to-Energy Network</p>
+        </div>
+      </div>
+
+      <!-- Language Selector & Auth Controls -->
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <!-- Language Toggle -->
+        <div class="flex items-center bg-white/15 rounded-xl p-1 text-xs font-semibold">
+          <button onclick="changeLanguage('en')" id="lang-en" class="px-2.5 py-1.5 rounded-lg bg-white text-green-800 transition">English</button>
+          <button onclick="changeLanguage('kn')" id="lang-kn" class="px-2.5 py-1.5 rounded-lg text-white hover:bg-white/10 transition">ಕನ್ನಡ</button>
+          <button onclick="changeLanguage('hi')" id="lang-hi" class="px-2.5 py-1.5 rounded-lg text-white hover:bg-white/10 transition">हिंदी</button>
+        </div>
+
+        <!-- Quiz Coins Pill -->
+        <button onclick="switchMainModule('w2e'); switchSubTab('coinstore');" class="bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-amber-200 font-bold text-xs px-3 py-2 rounded-xl flex items-center gap-1.5 transition" title="Open Quiz & Non-Cash Coin Store">
+          <i class="fa-solid fa-coins text-amber-300"></i>
+          <span id="headerCoinCount">60</span> <span class="hidden sm:inline" data-i18n="quiz_coins_label">Coins</span>
+        </button>
+
+        <!-- Auth Status / Login Button -->
+        <div id="authHeaderBox" class="flex items-center gap-2">
+          <button onclick="openAuthModal()" id="headerLoginBtn" class="bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs sm:text-sm px-3.5 py-2 rounded-xl shadow transition flex items-center gap-2">
+            <i class="fa-solid fa-user-check"></i>
+            <span data-i18n="login_save_btn">Login to Save Progress</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN PORTAL NAVIGATION -->
+    <nav class="bg-green-900/60 border-t border-white/10">
+      <div class="max-w-7xl mx-auto px-4 py-2 flex items-center justify-between gap-2 overflow-x-auto custom-scroll text-xs sm:text-sm font-medium">
+        <div class="flex items-center gap-2">
+          <button onclick="switchMainModule('overview')" id="nav-overview" class="px-3.5 py-2 rounded-xl text-green-100 hover:bg-white/10 flex items-center gap-2 whitespace-nowrap transition">
+            <i class="fa-solid fa-solar-panel text-amber-300"></i>
+            <span data-i18n="nav_solar">Solar & Home Portal</span>
+          </button>
+          <button onclick="switchMainModule('w2e')" id="nav-w2e" class="px-3.5 py-2 rounded-xl tab-active flex items-center gap-2 whitespace-nowrap transition">
+            <i class="fa-solid fa-recycle text-lime-300"></i>
+            <span data-i18n="nav_w2e">Waste to Energy</span>
+          </button>
+          <button onclick="switchMainModule('w2e'); switchSubTab('coinstore');" id="nav-store-shortcut" class="px-3.5 py-2 rounded-xl text-amber-200 hover:bg-white/10 flex items-center gap-2 whitespace-nowrap transition">
+            <i class="fa-solid fa-store text-amber-300"></i>
+            <span data-i18n="nav_coinstore">Quiz & Coin Store</span>
+            <span class="bg-amber-400 text-slate-900 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">NEW</span>
+          </button>
+        </div>
+
+        <!-- 1-Click WhatsApp Card Button in Nav -->
+        <button onclick="openWhatsappCardModal()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-3 py-1.5 rounded-xl flex items-center gap-1.5 whitespace-nowrap shadow-xs transition">
+          <i class="fa-brands fa-whatsapp text-sm"></i>
+          <span data-i18n="whatsapp_card_btn">Share RWA Card</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- USER PROGRESS & STREAK BANNER -->
+  <div id="userStatusBar" class="bg-emerald-50 border-b border-emerald-200 text-emerald-900 px-4 py-2 text-xs sm:text-sm">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <span id="userProfileChip" class="font-bold flex items-center gap-1.5 bg-white px-2.5 py-0.5 rounded-full border border-emerald-200">
+          <i class="fa-solid fa-circle-user text-emerald-600 text-base"></i>
+          <span id="displayUserName">Guest Household</span>
+          <span id="displayUserTitleBadge" class="hidden text-[10px] bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded-full font-extrabold"></span>
+        </span>
+        <span class="bg-white border border-emerald-200 px-2.5 py-0.5 rounded-full text-xs font-medium" id="displayUserType">Individual Household</span>
+        <span class="bg-amber-100 text-amber-800 border border-amber-300 px-2.5 py-0.5 rounded-full text-xs font-bold">
+          <i class="fa-solid fa-star text-amber-500 mr-1"></i><span id="displayGreenPoints">35</span> <span data-i18n="green_points">Green Points</span>
+        </span>
+        <span class="bg-orange-100 text-orange-800 border border-orange-300 px-2.5 py-0.5 rounded-full text-xs font-bold">
+          🔥 <span id="displayStreakCount">4</span>-<span data-i18n="day_streak_label">Day Streak</span>
+        </span>
+      </div>
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <span id="syncStatusIndicator" class="text-xs font-medium text-sky-800 bg-sky-50 border border-sky-200 px-2.5 py-0.5 rounded-full">
+          <i class="fa-solid fa-database text-sky-600 mr-1"></i>Local + Firestore Ready
+        </span>
+        <button id="logoutBtn" onclick="logoutUser()" class="hidden text-xs text-rose-600 hover:text-rose-800 font-semibold underline">Logout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- UNLOCKABLE PINNED MULTILINGUAL SHORTCUTS BAR (Category 1 Power-Up) -->
+  <div id="pinnedShortcutsBar" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 font-bold text-amber-900">
+        <i class="fa-solid fa-thumbtack text-amber-600"></i>
+        <span>Pinned Multilingual Quick Guides:</span>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="changeLanguage('kn'); switchMainModule('w2e'); switchSubTab('diy');" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 px-2.5 py-1 rounded-lg font-semibold">
+          ಕನ್ನಡ ಕಾಂಪೋಸ್ಟ್ ಮಾರ್ಗದರ್ಶಿ
+        </button>
+        <button onclick="changeLanguage('hi'); switchMainModule('w2e'); switchSubTab('diy');" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 px-2.5 py-1 rounded-lg font-semibold">
+          हिंदी खाद गाइड
+        </button>
+        <button onclick="changeLanguage('en'); toggleFloatingBot(true);" class="bg-white hover:bg-amber-100 border border-amber-300 text-slate-800 px-2.5 py-1 rounded-lg font-semibold">
+          English Compost Doctor
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+    <!-- ========================================================= -->
+    <!-- HIGH-RETENTION DASHBOARD: SAVINGS JAR, STREAK & REMINDERS -->
+    <!-- ========================================================= -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- 1. VISUAL DIGITAL SAVINGS JAR & BILL COUNTDOWN (7 Cols) -->
+      <div class="lg:col-span-7 bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between gap-4">
+        <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">Tangible Household Savings</span>
+            <h2 class="text-lg font-bold text-slate-900 mt-1" data-i18n="savings_jar_title">Digital Savings Jar & Bill Countdown</h2>
+            <p class="text-xs text-slate-500">Fills up from composted wet waste (₹40/kg fertiliser offset), phantom-load cuts & solar energy.</p>
+          </div>
+          <!-- Milestone Goal Selector -->
+          <div class="w-full sm:w-auto">
+            <select id="jarGoalSelect" onchange="handleJarGoalChange()" class="w-full sm:w-64 px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-green-600 focus:outline-none">
+              <option value="500|Save ₹500 for terrace garden pots">Goal: Save ₹500 for terrace garden pots</option>
+              <option value="900|Offset 1 LPG cylinder (₹900)">Goal: Offset 1 LPG cylinder (₹900)</option>
+              <option value="750|Cut next BESCOM bill by 15% (₹750)">Goal: Cut next BESCOM bill by 15% (₹750)</option>
+              <option value="custom|Custom Goal">Custom Milestone Goal...</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Custom Goal Inputs (Hidden unless Custom selected) -->
+        <div id="jarCustomGoalBox" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-wrap sm:flex-nowrap gap-2 items-center">
+          <input type="text" id="customGoalTitle" placeholder="Goal title (e.g. Balcony Drip Kit)" class="flex-grow px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+          <input type="number" id="customGoalAmount" placeholder="Target ₹" min="50" max="50000" class="w-28 px-3 py-1.5 rounded-lg border border-slate-300 text-xs bg-white" />
+          <button onclick="saveCustomJarGoal()" class="bg-green-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg">Set Goal</button>
+        </div>
+
+        <!-- Jar Visual + Chart.js Milestone Ring + Breakdown -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+          <!-- Interactive SVG Glass Savings Jar -->
+          <div class="sm:col-span-4 flex flex-col items-center justify-center bg-gradient-to-b from-emerald-50/60 to-amber-50/60 border border-emerald-200/70 rounded-2xl p-3">
+            <div class="relative w-28 h-36">
+              <svg viewBox="0 0 120 150" class="w-full h-full drop-shadow-xs">
+                <!-- Jar Lid -->
+                <rect x="30" y="6" width="60" height="14" rx="5" fill="#15803d" />
+                <rect x="26" y="18" width="68" height="7" rx="3" fill="#166534" />
+                <!-- Jar Glass Body -->
+                <rect x="18" y="25" width="84" height="118" rx="18" fill="#ffffff" stroke="#94a3b8" stroke-width="3" />
+                <clipPath id="jarClip">
+                  <rect x="21" y="28" width="78" height="112" rx="15" />
+                </clipPath>
+                <!-- Animated Liquid Fill -->
+                <g clip-path="url(#jarClip)">
+                  <rect id="jarLiquidRect" x="21" y="84" width="78" height="56" fill="url(#jarGrad)" class="jar-liquid" />
+                  <circle cx="42" cy="115" r="4" fill="#fef08a" opacity="0.75" />
+                  <circle cx="75" cy="102" r="5" fill="#bbf7d0" opacity="0.8" />
+                  <circle cx="58" cy="126" r="3.5" fill="#fef08a" opacity="0.7" />
+                </g>
+                <defs>
+                  <linearGradient id="jarGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#34d399" />
+                    <stop offset="100%" stop-color="#059669" />
+                  </linearGradient>
+                </defs>
+                <!-- Center ₹ Label -->
+                <text x="60" y="88" text-anchor="middle" font-size="18" font-weight="800" fill="#064e3b" id="jarSvgRupeeText">₹240</text>
+                <text x="60" y="104" text-anchor="middle" font-size="9" font-weight="700" fill="#047857" id="jarSvgPctText">48% FULL</text>
+              </svg>
+            </div>
+            <span class="text-[11px] font-bold text-emerald-900 mt-1">Compost & Energy Jar</span>
+          </div>
+
+          <!-- Chart.js Milestone Ring & Live Breakdown -->
+          <div class="sm:col-span-8 space-y-3">
+            <div class="flex items-center gap-4">
+              <div class="w-24 h-24 shrink-0 relative">
+                <canvas id="savingsMilestoneRingCanvas"></canvas>
+              </div>
+              <div class="space-y-1">
+                <p class="text-xs font-semibold text-slate-500" id="jarActiveGoalLabel">Goal: Save ₹500 for terrace garden pots</p>
+                <p class="text-2xl font-extrabold text-slate-900">₹<span id="jarTotalRupees">240</span> <span class="text-xs font-semibold text-slate-500">/ ₹<span id="jarTargetRupees">500</span></span></p>
+                <p class="text-xs font-bold text-emerald-700" id="jarRemainingText">₹260 remaining to reach your milestone!</p>
+              </div>
+            </div>
+
+            <!-- Live Countdown Bar -->
+            <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+              <div id="jarCountdownBar" class="bg-gradient-to-r from-emerald-600 to-lime-500 h-2.5 rounded-full transition-all duration-500" style="width: 48%"></div>
+            </div>
+
+            <!-- Breakdown Chips & Quick Energy Micro-Logs -->
+            <div class="grid grid-cols-3 gap-2 text-[11px]">
+              <div class="bg-green-50 border border-green-200 rounded-xl p-2">
+                <p class="text-green-800 font-medium">Compost Offset</p>
+                <p class="font-extrabold text-green-950 text-xs mt-0.5">₹<span id="jarCompostRupees">180</span></p>
+              </div>
+              <div class="bg-amber-50 border border-amber-200 rounded-xl p-2">
+                <p class="text-amber-800 font-medium">Energy / Solar</p>
+                <p class="font-extrabold text-amber-950 text-xs mt-0.5">₹<span id="jarEnergyRupees">60</span></p>
+              </div>
+              <div class="bg-teal-50 border border-teal-200 rounded-xl p-2">
+                <p class="text-teal-800 font-medium">Monthly CO₂e</p>
+                <p class="font-extrabold text-teal-950 text-xs mt-0.5"><span id="jarMonthlyCo2">14.2</span> kg</p>
+              </div>
+            </div>
+
+            <!-- Quick Phantom-Load & Solar Fill Buttons -->
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button onclick="logJarEnergySaving('phantom', 15)" class="bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-bold px-3 py-1.5 rounded-xl transition flex items-center gap-1.5">
+                <i class="fa-solid fa-plug-circle-xmark text-amber-600"></i> + Phantom-Load Cut (+₹15)
+              </button>
+              <button onclick="logJarEnergySaving('solar', 50)" class="bg-sky-100 hover:bg-sky-200 text-sky-950 border border-sky-300 text-xs font-bold px-3 py-1.5 rounded-xl transition flex items-center gap-1.5">
+                <i class="fa-solid fa-solar-panel text-sky-600"></i> + Solar Day (+₹50)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 7-DAY STREAK, SUNDAY GRACE PASSES & SMART PWA REMINDERS (5 Cols) -->
+      <div class="lg:col-span-5 bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between gap-4">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-orange-700 bg-orange-100 px-2.5 py-0.5 rounded-full">Zero-Friction Habit Loop</span>
+              <h3 class="text-base font-bold text-slate-900 mt-1" data-i18n="streak_card_title">7-Day Compost & Energy Streak</h3>
+            </div>
+            <div class="text-right">
+              <span class="inline-flex items-center gap-1 bg-sky-50 text-sky-800 border border-sky-200 px-2.5 py-1 rounded-xl text-xs font-bold" title="Sunday Grace Passes protect your streak when travelling">
+                🛡️ <span id="gracePassesLeft">2</span> Grace Passes
+              </span>
+            </div>
+          </div>
+
+          <!-- 7-Day Visual Pills -->
+          <div id="streakDaysGrid" class="grid grid-cols-7 gap-1.5 text-center">
+            <!-- Populated by JS -->
+          </div>
+
+          <div class="flex items-center justify-between text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+            <span class="text-slate-600">Missed a day while travelling?</span>
+            <button onclick="useGracePass()" class="text-sky-700 hover:text-sky-900 font-bold underline">
+              Apply Sunday Grace Pass
+            </button>
+          </div>
+        </div>
+
+        <!-- Gentle Local PWA Reminder & 1-Click WhatsApp Card -->
+        <div class="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="pwaReminderTime" class="text-xs font-bold text-emerald-950 flex items-center gap-1.5">
+              <i class="fa-solid fa-bell text-emerald-700"></i>
+              <span>Daily 5-Sec Reminder:</span>
+            </label>
+            <div class="flex items-center gap-1.5">
+              <input type="time" id="pwaReminderTime" value="20:30" class="px-2 py-1 rounded-lg border border-emerald-300 bg-white text-xs font-bold text-slate-800" />
+              <button onclick="enablePwaReminder()" id="saveReminderBtn" class="bg-green-700 hover:bg-green-800 text-white text-xs font-bold px-2.5 py-1 rounded-lg">
+                Set
+              </button>
+              <button onclick="triggerTestReminder()" class="bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-semibold px-2 py-1 rounded-lg" title="Preview Gentle Reminder">
+                Test
+              </button>
+            </div>
+          </div>
+          <p id="reminderStatusText" class="text-[11px] text-emerald-800">Default: 8:30 PM after dinner cleanup — "Did wet waste go into the green bin today?"</p>
+
+          <div class="pt-1 border-t border-emerald-200/70 flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold text-slate-700">Share impact in RWA group:</span>
+            <button onclick="openWhatsappCardModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-xs">
+              <i class="fa-brands fa-whatsapp"></i>
+              <span>1-Click WhatsApp Card</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- MODULE 1: SOLAR & HOME PORTAL (WITH UNLOCKABLE SIMULATOR) -->
+    <!-- ========================================================= -->
+    <section id="module-overview" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 space-y-6">
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-green-700 bg-green-100 px-3 py-1 rounded-full">Project 40 Core Portal</span>
+            <h2 class="text-2xl font-bold text-slate-900 mt-2">Community Renewable Energy Awareness & Management</h2>
+            <p class="text-sm text-slate-600 mt-1">Empowering households, apartments, and villages with solar savings tools, multilingual guides, and community sustainability tracking.</p>
+          </div>
+          <button onclick="switchMainModule('w2e')" class="bg-green-700 hover:bg-green-800 text-white font-semibold px-5 py-3 rounded-xl shadow transition flex items-center gap-2 text-sm whitespace-nowrap">
+            <i class="fa-solid fa-arrow-right"></i> Explore Smart Waste-to-Energy
+          </button>
+        </div>
+
+        <!-- Interactive Rooftop Solar Estimator -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 bg-amber-50/60 border border-amber-200 rounded-2xl p-5">
+          <div class="lg:col-span-5 space-y-3">
+            <div class="flex items-center gap-2">
+              <span class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center">
+                <i class="fa-solid fa-sun"></i>
+              </span>
+              <div>
+                <h3 class="font-bold text-slate-900 text-base">Rooftop Solar Savings Estimator</h3>
+                <p class="text-xs text-slate-600">No smart meter needed — enter monthly electricity bill</p>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Average Monthly Electricity Bill (₹)</label>
+              <input type="number" id="solarMonthlyBill" value="2500" min="300" max="100000" step="100" oninput="calculateSolarEstimator()"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold" />
+            </div>
+            <button onclick="logJarEnergySaving('solar', 50)" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 rounded-xl text-xs shadow-xs transition">
+              + Credit Today's Solar Generation to Savings Jar (+₹50)
+            </button>
+          </div>
+          <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+            <div class="bg-white border border-amber-200 rounded-xl p-4 text-center">
+              <p class="text-xs text-slate-500">Recommended System</p>
+              <p class="text-2xl font-extrabold text-amber-600 mt-1"><span id="solarKwOut">2.0</span> kW</p>
+              <p class="text-[11px] text-slate-500 mt-1">~200 sq.ft shadow-free roof</p>
+            </div>
+            <div class="bg-white border border-amber-200 rounded-xl p-4 text-center">
+              <p class="text-xs text-slate-500">Est. Monthly Savings</p>
+              <p class="text-2xl font-extrabold text-green-700 mt-1">₹<span id="solarMonthlySaveOut">1,950</span></p>
+              <p class="text-[11px] text-slate-500 mt-1">~75%–80% bill reduction</p>
+            </div>
+            <div class="bg-white border border-amber-200 rounded-xl p-4 text-center">
+              <p class="text-xs text-slate-500">CO₂e Offset / Year</p>
+              <p class="text-2xl font-extrabold text-teal-700 mt-1"><span id="solarCo2Out">2,350</span> kg</p>
+              <p class="text-[11px] text-slate-500 mt-1">PM Surya Ghar subsidy eligible</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- UNLOCKABLE POWER-UP: ADVANCED APPLIANCE & SOLAR SIMULATOR PACK -->
+        <div id="solarSimPackCard" class="border border-slate-200 rounded-2xl p-5 bg-slate-50 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center">
+                <i class="fa-solid fa-bolt"></i>
+              </span>
+              <div>
+                <h3 class="font-bold text-slate-900 text-base">Appliance & Solar Load Simulator (BLDC Fans vs. AC / Geyser)</h3>
+                <p class="text-xs text-slate-600">Compare heavy Indian household loads against rooftop solar & BLDC efficiency upgrades</p>
+              </div>
+            </div>
+            <span id="solarSimLockBadge" class="bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold px-3 py-1 rounded-full">
+              🔒 Coin Store Power-Up (50 Coins)
+            </span>
+          </div>
+
+          <!-- Locked Preview vs Unlocked Interactive Simulator -->
+          <div id="solarSimLockedView" class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p class="text-xs text-slate-600">Unlock this interactive simulator using <strong>50 Non-Cash Quiz Coins</strong> to model how replacing old ceiling fans with 28W BLDC fans and shifting geyser/AC hours maximizes rooftop solar self-consumption.</p>
+            <button onclick="redeemStoreItem('solar_sim_pack', 50)" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl whitespace-nowrap shrink-0">
+              Unlock with 50 Coins
+            </button>
+          </div>
+
+          <div id="solarSimUnlockedView" class="hidden grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div class="bg-white p-4 rounded-xl border border-indigo-200 space-y-2">
+              <label class="font-bold text-slate-800 block">BLDC Fans Upgraded (Count)</label>
+              <input type="range" id="simBldcCount" min="1" max="8" value="4" oninput="runApplianceSimulator()" class="w-full accent-indigo-600" />
+              <p class="text-indigo-700 font-bold"><span id="simBldcVal">4</span> Fans × 12 hrs/day (Saves 47W/fan vs old 75W)</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl border border-indigo-200 space-y-2">
+              <label class="font-bold text-slate-800 block">AC / Geyser Peak Hours Reduced</label>
+              <input type="range" id="simAcHours" min="0" max="6" value="2" oninput="runApplianceSimulator()" class="w-full accent-indigo-600" />
+              <p class="text-indigo-700 font-bold"><span id="simAcVal">2</span> hrs/day shifted to solar noon</p>
+            </div>
+            <div class="bg-indigo-900 text-white p-4 rounded-xl flex flex-col justify-center">
+              <p class="text-indigo-200 text-[11px] uppercase font-bold">Extra Monthly Bill Saved</p>
+              <p class="text-2xl font-extrabold text-lime-300 mt-1">₹<span id="simExtraRupees">1,120</span> / mo</p>
+              <p class="text-[11px] text-indigo-200 mt-1"><span id="simExtraKwh">148</span> kWh/mo grid load avoided</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- MODULE 2: SMART COMMUNITY WASTE-TO-ENERGY NETWORK         -->
+    <!-- ========================================================= -->
+    <section id="module-w2e" class="space-y-6">
+
+      <!-- Sub-Navigation Pills for Waste-to-Energy & Quiz Coin Store -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="flex overflow-x-auto custom-scroll border-b border-slate-200 text-xs sm:text-sm font-medium">
+          <button onclick="switchSubTab('tracker')" id="subtab-tracker" class="subtab-active px-4 py-3.5 flex items-center gap-2 whitespace-nowrap transition">
+            <i class="fa-solid fa-scale-balanced"></i>
+            <span data-i18n="tab_tracker">1. Waste Tracker & Advice</span>
+          </button>
+          <button onclick="switchSubTab('community')" id="subtab-community" class="px-4 py-3.5 text-slate-600 hover:bg-slate-50 flex items-center gap-2 whitespace-nowrap transition">
+            <i class="fa-solid fa-people-roof"></i>
+            <span data-i18n="tab_community">2. Green Pods & Network</span>
+          </button>
+          <button onclick="switchSubTab('calculator')" id="subtab-calculator" class="px-4 py-3.5 text-slate-600 hover:bg-slate-50 flex items-center gap-2 whitespace-nowrap transition">
+            <i class="fa-solid fa-calculator"></i>
+            <span data-i18n="tab_calculator">3. W2E Calculator</span>
+          </button>
+          <button onclick="switchSubTab('map')" id="subtab-map" class="px-4 py-3.5 text-slate-600 hover:bg-slate-50 flex items-center gap-2 whitespace-nowrap transition">
+            <i class="fa-solid fa-map-location-dot"></i>
+            <span data-i18n="tab_map">4. Nearby Facilities</span>
+          </button>
+          <button onclick="switchSubTab('guide')" id="subtab-guide" class="px-4 py-3.5 text-slate-600 hover:bg-slate-50 flex items-center gap-2 whitespace-nowrap transition">
+            <i class="fa-solid fa-book-open-reader"></i>
+            <span data-i18n="tab_guide">5. Easy Setup Guide</span>
+          </button>
+          <button onclick="switchSubTab('diy')" id="subtab-diy" class="px-4 py-3.5 text-slate-600 hover:bg-slate-50 flex items-center gap-2 whitespace-nowrap transition">
+            <i class="fa-solid fa-bucket"></i>
+            <span data-i18n="tab_diy">6. 7-Day DIY Compost</span>
+          </button>
+          <button onclick="switchSubTab('rewards')" id="subtab-rewards" class="px-4 py-3.5 text-slate-600 hover:bg-slate-50 flex items-center gap-2 whitespace-nowrap transition">
+            <i class="fa-solid fa-trophy"></i>
+            <span data-i18n="tab_rewards">7. Leaderboard</span>
+          </button>
+          <button onclick="switchSubTab('assistant')" id="subtab-assistant" class="px-4 py-3.5 text-slate-600 hover:bg-slate-50 flex items-center gap-2 whitespace-nowrap transition">
+            <i class="fa-solid fa-robot"></i>
+            <span data-i18n="tab_assistant">8. AI Waste Helper</span>
+          </button>
+          <button onclick="switchSubTab('coinstore')" id="subtab-coinstore" class="px-4 py-3.5 text-amber-800 bg-amber-50/50 hover:bg-amber-50 flex items-center gap-2 whitespace-nowrap transition font-bold">
+            <i class="fa-solid fa-coins text-amber-500"></i>
+            <span data-i18n="tab_coinstore">9. Quiz & Coin Store</span>
+          </button>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- SUB-TAB 1: HOUSEHOLD WASTE TRACKER & SMART ADVICE       -->
+        <!-- ======================================================= -->
+        <div id="view-tracker" class="p-5 sm:p-6 space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left: Daily Wet Waste Entry Form -->
+            <div class="lg:col-span-5 bg-green-50/70 border border-green-200 rounded-2xl p-5 space-y-4">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-green-700 text-white flex items-center justify-center">
+                  <i class="fa-solid fa-kitchen-set"></i>
+                </span>
+                <div>
+                  <h3 class="font-bold text-slate-900 text-base" data-i18n="log_waste_title">Log Daily Kitchen Wet Waste</h3>
+                  <p class="text-xs text-slate-600" data-i18n="log_waste_sub">Or use the 1-tap Floating Bar below for 10-second logging</p>
+                </div>
+              </div>
+
+              <form id="wasteEntryForm" onsubmit="handleWasteLog(event)" class="space-y-3.5">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1" data-i18n="waste_qty_label">Approximate Wet Waste (kg)</label>
+                  <input type="number" id="wasteQty" step="0.1" min="0.1" max="50" value="1.2" required
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:ring-2 focus:ring-green-600 focus:outline-none" />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1" data-i18n="waste_type_label">Primary Waste Type</label>
+                  <select id="wasteType" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-green-600 focus:outline-none">
+                    <option value="Vegetable & Fruit Peels">Vegetable & Fruit Peels</option>
+                    <option value="Leftover Cooked Food & Rice">Leftover Cooked Food & Rice</option>
+                    <option value="Tea Grounds, Coffee & Eggshells">Tea Grounds, Coffee & Eggshells</option>
+                    <option value="Garden Leaves & Flowers">Garden Leaves & Flowers</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1" data-i18n="facility_avail_label">Your Living Setup & Space</label>
+                  <select id="userFacilitySetup" onchange="updateSmartRecommendation()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-green-600 focus:outline-none">
+                    <option value="small_home">Small Household (Balcony / Small Yard)</option>
+                    <option value="no_space">Flat / House with No Composting Space</option>
+                    <option value="apartment">Apartment Complex (20–100+ Flats)</option>
+                    <option value="village">Village / Rural Cluster (50+ Homes / Livestock)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1" data-i18n="disposal_action_label">How was this waste handled?</label>
+                  <select id="wasteAction" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:ring-2 focus:ring-green-600 focus:outline-none">
+                    <option value="Put in DIY Bin">Put in DIY Bin (+10 pts + ₹40/kg Jar)</option>
+                    <option value="Handed to Collector">Handed to Collector (+10 pts)</option>
+                    <option value="Municipal Wet Bin">Segregated Municipal Wet Waste (+5 pts)</option>
+                  </select>
+                </div>
+
+                <button type="submit" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-3 rounded-xl shadow transition flex items-center justify-center gap-2 text-sm">
+                  <i class="fa-solid fa-plus-circle"></i>
+                  <span data-i18n="save_entry_btn">Record Today's Wet Waste</span>
+                </button>
+              </form>
+            </div>
+
+            <!-- Right: Summary Metrics & Chart -->
+            <div class="lg:col-span-7 space-y-4">
+              <div class="grid grid-cols-3 gap-3">
+                <div class="bg-white border border-slate-200 rounded-2xl p-3.5 text-center shadow-sm">
+                  <p class="text-xs text-slate-500 font-medium" data-i18n="stat_weekly">Weekly Diverted</p>
+                  <p class="text-xl sm:text-2xl font-extrabold text-green-700 mt-1"><span id="weeklyTotal">0.0</span> kg</p>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-2xl p-3.5 text-center shadow-sm">
+                  <p class="text-xs text-slate-500 font-medium" data-i18n="stat_monthly">Monthly Est.</p>
+                  <p class="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-1"><span id="monthlyTotal">0.0</span> kg</p>
+                </div>
+                <div class="bg-white border border-slate-200 rounded-2xl p-3.5 text-center shadow-sm">
+                  <p class="text-xs text-slate-500 font-medium" data-i18n="stat_landfill">Landfill Saved</p>
+                  <p class="text-xl sm:text-2xl font-extrabold text-teal-700 mt-1"><span id="divertedPercent">100</span>%</p>
+                </div>
+              </div>
+
+              <!-- Chart Container -->
+              <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">Household Wet Waste Log (Last 7 Entries)</h4>
+                  <button onclick="clearDemoLogs()" class="text-[11px] text-slate-400 hover:text-rose-600">Reset My Logs</button>
+                </div>
+                <div class="h-48">
+                  <canvas id="householdWasteChart"></canvas>
+                </div>
+              </div>
+
+              <!-- Recent Entries Table -->
+              <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">Recent Activity Log</h4>
+                <div class="max-h-36 overflow-y-auto custom-scroll">
+                  <table class="w-full text-left text-xs">
+                    <thead class="text-slate-400 border-b border-slate-100">
+                      <tr>
+                        <th class="py-1.5">Date</th>
+                        <th class="py-1.5">Type / Preset</th>
+                        <th class="py-1.5">Weight</th>
+                        <th class="py-1.5">Destination</th>
+                      </tr>
+                    </thead>
+                    <tbody id="wasteLogTableBody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SMART WASTE MANAGEMENT RECOMMENDATION ENGINE -->
+          <div class="bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200 rounded-2xl p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-200/70 pb-3 mb-4">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl bg-emerald-700 text-white flex items-center justify-center">
+                  <i class="fa-solid fa-lightbulb"></i>
+                </span>
+                <div>
+                  <h3 class="font-bold text-slate-900 text-base">Smart Feasibility & Method Recommendation</h3>
+                  <p class="text-xs text-slate-600">Tailored automatically to your daily waste volume and space availability</p>
+                </div>
+              </div>
+              <span id="recBadge" class="bg-emerald-700 text-white text-xs font-bold px-3 py-1 rounded-full">Recommended: Home Composting</span>
+            </div>
+
+            <div id="recommendationContent" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs sm:text-sm"></div>
+          </div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- SUB-TAB 2: APARTMENT / STREET RELAY (GREEN PODS)        -->
+        <!-- ======================================================= -->
+        <div id="view-community" class="hidden p-5 sm:p-6 space-y-6">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+            <div>
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">5-to-10 Household Cooperative Relay</span>
+              <h3 class="text-lg font-bold text-slate-900 mt-1">Apartment / Street Relay – Cooperative Green Pods</h3>
+              <p class="text-xs sm:text-sm text-slate-600">Privacy-safe neighbourhood pods (zero phone numbers or addresses exposed) working together toward weekly compost/biogas milestones.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <select id="activePodSelect" onchange="switchGreenPod()" class="px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-950 text-xs font-bold focus:outline-none">
+                <option value="block_a">Block A Green Pod (7 Homes)</option>
+                <option value="ward_12">Ward 12 Street Team (6 Homes)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Shared Community Biogas / Compost Weekly Meter -->
+          <div class="bg-gradient-to-r from-emerald-900 via-green-800 to-teal-800 text-white rounded-2xl p-5 shadow-md space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p class="text-xs uppercase tracking-wider text-lime-300 font-bold" id="podHeaderName">Block A Green Pod • Weekly Relay Goal</p>
+                <h4 class="text-xl font-extrabold mt-0.5">
+                  <span id="podWeeklyKg">38.5</span> kg / <span id="podWeeklyTarget">50</span> kg Diverted This Week
+                </h4>
+              </div>
+              <div class="text-right">
+                <span class="bg-white/15 border border-white/25 px-3 py-1 rounded-full text-xs font-bold">
+                  ⚡ <span id="podEnergyPledges">14</span> Energy Pledges Active
+                </span>
+              </div>
+            </div>
+
+            <div class="w-full bg-black/30 rounded-full h-3.5 overflow-hidden p-0.5">
+              <div id="podWeeklyMeterBar" class="bg-gradient-to-r from-lime-400 to-amber-300 h-2.5 rounded-full transition-all duration-500" style="width: 77%"></div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-green-100">
+              <span id="podMeterSubtext">11.5 kg more needed by Sunday to unlock Pod Compost Milestone!</span>
+              <span id="podBonusBadge" class="hidden bg-amber-400 text-slate-950 font-extrabold px-2.5 py-0.5 rounded-full">
+                +5 kg Coin Booster Active!
+              </span>
+            </div>
+          </div>
+
+          <!-- One-Tap Positive Encouragement Badges (No Free-Text Chat / No PII) -->
+          <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="font-bold text-slate-900 text-sm">One-Tap Pod Encouragement Badges</h4>
+                <p class="text-xs text-slate-600">Send positive kudos to your Green Pod teammates (privacy-protected: no free-text chat or personal info).</p>
+              </div>
+              <span class="text-[11px] font-semibold text-amber-900 bg-white border border-amber-200 px-2.5 py-1 rounded-lg">
+                <i class="fa-solid fa-shield-heart text-amber-600 mr-1"></i> Privacy-Safe Relay
+              </span>
+            </div>
+
+            <div class="flex flex-wrap gap-2.5">
+              <button onclick="sendPodEncouragement('Thanks for keeping our lane clean! 🌟')" class="bg-white hover:bg-emerald-50 border border-emerald-300 text-emerald-950 font-bold text-xs px-3.5 py-2 rounded-xl shadow-2xs transition flex items-center gap-2">
+                <span>🌟 Thanks for keeping our lane clean!</span>
+                <span id="kudosCount1" class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-[11px]">12</span>
+              </button>
+              <button onclick="sendPodEncouragement('Compost Champ 🏆')" class="bg-white hover:bg-amber-100 border border-amber-300 text-amber-950 font-bold text-xs px-3.5 py-2 rounded-xl shadow-2xs transition flex items-center gap-2">
+                <span>🏆 Compost Champ</span>
+                <span id="kudosCount2" class="bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full text-[11px]">9</span>
+              </button>
+              <button onclick="sendPodEncouragement('Green Streak Hero 🌱')" class="bg-white hover:bg-teal-50 border border-teal-300 text-teal-950 font-bold text-xs px-3.5 py-2 rounded-xl shadow-2xs transition flex items-center gap-2">
+                <span>🌱 Green Streak Hero</span>
+                <span id="kudosCount3" class="bg-teal-100 text-teal-900 px-2 py-0.5 rounded-full text-[11px]">15</span>
+              </button>
+            </div>
+
+            <!-- Live Kudos Ticker -->
+            <div id="podKudosFeed" class="bg-white/90 border border-amber-200/80 rounded-xl p-2.5 text-xs text-slate-700 space-y-1 max-h-24 overflow-y-auto custom-scroll">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Pod Members & Cluster Aggregator -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <h4 class="font-bold text-slate-900 text-sm">Pod Participating Households (Alias IDs Only)</h4>
+                <span class="text-xs text-slate-500">5–10 Home Cooperative Scale</span>
+              </div>
+
+              <form onsubmit="addCommunityHouse(event)" class="flex flex-wrap sm:flex-nowrap gap-2">
+                <input type="text" id="newHouseName" placeholder="Alias (e.g., Flat 402 / House H)" required
+                  class="flex-grow px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-green-600 focus:outline-none" />
+                <input type="number" id="newHouseQty" step="0.1" min="0.2" max="50" placeholder="kg/day" required
+                  class="w-28 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-green-600 focus:outline-none" />
+                <button type="submit" class="bg-green-700 hover:bg-green-800 text-white font-semibold px-4 py-2 rounded-xl text-xs whitespace-nowrap">
+                  + Add to Pod
+                </button>
+              </form>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <tr>
+                      <th class="p-2.5">Household Alias</th>
+                      <th class="p-2.5">Daily Wet Waste</th>
+                      <th class="p-2.5">Weekly Share</th>
+                      <th class="p-2.5">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="communityHouseTable" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+
+              <!-- Biogas vs Shared Composting Threshold Bar -->
+              <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-2">
+                <div class="flex justify-between text-xs font-semibold">
+                  <span>Daily Community Biogas Threshold (50 kg/day cluster scale)</span>
+                  <span id="biogasThresholdText">0 / 50 kg</span>
+                </div>
+                <div class="w-full bg-slate-200 rounded-full h-2.5">
+                  <div id="biogasProgressBar" class="bg-emerald-600 h-2.5 rounded-full transition-all duration-300" style="width: 15%"></div>
+                </div>
+                <p id="communityScaleAdvice" class="text-xs text-slate-600"></p>
+              </div>
+            </div>
+
+            <!-- Collection Schedule & Drop-off Point Info -->
+            <div class="lg:col-span-5 space-y-4">
+              <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-5 space-y-3">
+                <h4 class="font-bold text-emerald-950 text-sm flex items-center gap-2">
+                  <i class="fa-solid fa-clock text-emerald-700"></i>
+                  Pod Collection & Compost Turn Schedule
+                </h4>
+                <ul class="space-y-2.5 text-xs text-slate-700">
+                  <li class="bg-white p-3 rounded-xl border border-emerald-100 flex justify-between items-center">
+                    <div>
+                      <p class="font-bold text-slate-900">Daily Wet Waste Pickup</p>
+                      <p class="text-slate-500">Green Bin Only (No plastic liners)</p>
+                    </div>
+                    <span class="bg-green-100 text-green-800 font-bold px-2.5 py-1 rounded-lg">7:30 AM – 9:00 AM</span>
+                  </li>
+                  <li class="bg-white p-3 rounded-xl border border-emerald-100 flex justify-between items-center">
+                    <div>
+                      <p class="font-bold text-slate-900">Dry Leaves & Coco-peat Addition</p>
+                      <p class="text-slate-500">Pod Compost Drum Maintenance</p>
+                    </div>
+                    <span class="bg-amber-100 text-amber-800 font-bold px-2.5 py-1 rounded-lg">Wed & Sat, 5:00 PM</span>
+                  </li>
+                  <li class="bg-white p-3 rounded-xl border border-emerald-100 flex justify-between items-center">
+                    <div>
+                      <p class="font-bold text-slate-900">Finished Compost Harvest</p>
+                      <p class="text-slate-500">Shared among pod households</p>
+                    </div>
+                    <span class="bg-teal-100 text-teal-800 font-bold px-2.5 py-1 rounded-lg">Every 45 Days</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- SUB-TAB 3: REALISTIC WASTE-TO-ENERGY CALCULATOR         -->
+        <!-- ======================================================= -->
+        <div id="view-calculator" class="hidden p-5 sm:p-6 space-y-6">
+          <div class="border-b border-slate-100 pb-4">
+            <h3 class="text-lg font-bold text-slate-900">Realistic Waste-to-Energy & Compost Calculator</h3>
+            <p class="text-xs sm:text-sm text-slate-600">Estimate theoretical potential vs. practical real-world output based on standard Indian organic waste conversion ranges.</p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div class="lg:col-span-4 bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4">
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-700">Daily Wet Waste Input (kg/day)</label>
+              <div class="flex items-center gap-3">
+                <input type="number" id="calcWasteInput" value="5" min="0.5" max="1000" step="0.5" oninput="runW2ECalculator()"
+                  class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-lg font-extrabold text-green-800 focus:ring-2 focus:ring-green-600 focus:outline-none" />
+                <span class="text-sm font-bold text-slate-600">kg/day</span>
+              </div>
+              <input type="range" id="calcWasteSlider" min="0.5" max="200" step="0.5" value="5" oninput="syncCalcSlider(this.value)"
+                class="w-full accent-green-700 cursor-pointer" />
+              <div class="flex justify-between text-[11px] text-slate-500">
+                <span>1 kg (1 Family)</span>
+                <span>25 kg (Apartment)</span>
+                <span>100+ kg (Village)</span>
+              </div>
+              <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 space-y-1">
+                <p class="font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Practical Note:</p>
+                <p>Biogas digesters typically need at least <strong>30–50 kg/day</strong> of consistent feedstock for steady cooking gas. For &lt;25 kg/day, <strong>aerobic composting</strong> is far more reliable.</p>
+              </div>
+            </div>
+
+            <div class="lg:col-span-8 space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                  <span class="text-xs font-semibold text-slate-500">Monthly & Yearly Wet Waste</span>
+                  <p class="text-xl font-extrabold text-slate-900 mt-1"><span id="calcMonthlyWaste">150</span> kg / month</p>
+                  <p class="text-xs text-slate-600 mt-0.5"><span id="calcYearlyWaste">1,825</span> kg / year diverted from landfills</p>
+                </div>
+                <div class="bg-green-50 border border-green-200 rounded-2xl p-4 shadow-sm">
+                  <span class="text-xs font-semibold text-green-800">Estimated Compost Yield (Practical Range)</span>
+                  <p class="text-xl font-extrabold text-green-900 mt-1"><span id="calcCompostRange">30 – 45</span> kg / month</p>
+                  <p class="text-[11px] text-green-700 mt-0.5">Assumption: 20%–30% yield after moisture loss (45–60 days)</p>
+                </div>
+                <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 shadow-sm">
+                  <span class="text-xs font-semibold text-sky-800">Biogas Generation (Theoretical vs. Actual)</span>
+                  <p class="text-lg font-extrabold text-sky-900 mt-1">Theoretical: <span id="calcBiogasTheo">0.40</span> m³/day</p>
+                  <p class="text-xs font-bold text-sky-700">Practical Actual: <span id="calcBiogasActual">0.24 – 0.32</span> m³/day</p>
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 shadow-sm">
+                  <span class="text-xs font-semibold text-amber-800">Potential Thermal / Cooking Value</span>
+                  <p class="text-lg font-extrabold text-amber-900 mt-1">~<span id="calcLpgEq">3.2 – 4.3</span> kg LPG eq./mo</p>
+                  <p class="text-xs text-amber-700 mt-0.5">Est. CO₂e prevented: ~<span id="calcCo2Saved">75</span> kg/month</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- SUB-TAB 4: NEARBY WASTE PROCESSING FACILITIES (LEAFLET) -->
+        <!-- ======================================================= -->
+        <div id="view-map" class="hidden p-5 sm:p-6 space-y-5">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h3 class="text-lg font-bold text-slate-900">Find Nearby Waste Processing & Municipal Facilities</h3>
+              <p class="text-xs sm:text-sm text-slate-600">Search verified municipal collection centres or open live map search in your area without fabricated listings.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="locateUserOnMap()" class="bg-green-700 hover:bg-green-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5">
+                <i class="fa-solid fa-location-crosshairs"></i> Use My Location
+              </button>
+              <a href="https://www.google.com/maps/search/composting+center+or+waste+management+facility+near+me" target="_blank" rel="noopener noreferrer"
+                class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5">
+                <i class="fa-solid fa-up-right-from-square"></i> Search Real Facilities on Google Maps
+              </a>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7">
+              <div id="facilityMap" class="border border-slate-300 shadow-inner"></div>
+            </div>
+            <div class="lg:col-span-5 space-y-3">
+              <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-900">
+                <p class="font-bold"><i class="fa-solid fa-shield-halved mr-1"></i>Verified Data Policy</p>
+                <p class="mt-1">To prevent misleading information, this portal never lists fake phone numbers or unverified addresses. Use the official municipal helpline or live map search below.</p>
+              </div>
+              <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-2.5 text-xs">
+                <h4 class="font-bold text-slate-900 text-sm">Official Civic & Municipal Channels (India)</h4>
+                <div class="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                  <p class="font-bold text-slate-800">1. Bengaluru (BBMP Sahaya / Ward DWCC)</p>
+                  <p class="text-slate-600 mt-0.5">Official Civic Helpline: <strong>1533</strong> | Portal: <strong>bbmp.gov.in</strong></p>
+                  <a href="https://www.google.com/maps/search/BBMP+Dry+Waste+Collection+Centre+Bengaluru" target="_blank" rel="noopener noreferrer" class="text-green-700 font-semibold underline inline-block mt-1">View Ward Collection Centres on Map →</a>
+                </div>
+                <div class="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                  <p class="font-bold text-slate-800">2. Swachhata MoHUA Civic Directory</p>
+                  <p class="text-slate-600 mt-0.5">Locate authorized municipal solid waste & composting yards across Indian cities.</p>
+                  <a href="https://www.google.com/maps/search/municipal+compost+plant+near+me" target="_blank" rel="noopener noreferrer" class="text-green-700 font-semibold underline inline-block mt-1">Search Nearest Compost Plant →</a>
+                </div>
+                <div class="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                  <p class="font-bold text-slate-800">3. Community Biogas & Gobar-Dhan Info</p>
+                  <p class="text-slate-600 mt-0.5">For villages & Gram Panchayats exploring community bio-CNG/biogas clusters.</p>
+                  <a href="https://gobardhan.co.in/" target="_blank" rel="noopener noreferrer" class="text-green-700 font-semibold underline inline-block mt-1">Official GOBARdhan Portal →</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- SUB-TAB 5: EASY IMPLEMENTATION GUIDE                    -->
+        <!-- ======================================================= -->
+        <div id="view-guide" class="hidden p-5 sm:p-6 space-y-5">
+          <div class="border-b border-slate-100 pb-4">
+            <h3 class="text-lg font-bold text-slate-900">Step-by-Step Practical Implementation Guide</h3>
+            <p class="text-xs sm:text-sm text-slate-600">Low-cost, realistic blueprints tailored for families, apartment associations, and villages.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="showGuideCategory('household')" id="guide-btn-household" class="px-4 py-2 rounded-xl bg-green-700 text-white text-xs font-bold transition">A. Individual Households</button>
+            <button onclick="showGuideCategory('apartment')" id="guide-btn-apartment" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-bold transition">B. Apartment Communities</button>
+            <button onclick="showGuideCategory('village')" id="guide-btn-village" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 text-xs font-bold transition">C. Villages & Panchayats</button>
+          </div>
+          <div id="guideDisplayArea" class="bg-white border border-slate-200 rounded-2xl p-5"></div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- SUB-TAB 6: 7-DAY STARTER GUIDED JOURNEY & DIY BIN       -->
+        <!-- ======================================================= -->
+        <div id="view-diy" class="hidden p-5 sm:p-6 space-y-6">
+          <!-- 7-Day Guided Starter Quest Header -->
+          <div class="bg-gradient-to-r from-green-800 to-emerald-700 text-white rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="bg-lime-400 text-slate-950 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">WEEK-1 RETENTION QUEST</span>
+                <span id="certifiedComposterBadge" class="hidden bg-amber-300 text-slate-950 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">
+                  🏅 Certified Home Composter
+                </span>
+              </div>
+              <h3 class="text-lg sm:text-xl font-bold mt-1.5" data-i18n="diy_title">7-Day Starter Guided Composting Journey</h3>
+              <p class="text-xs text-green-100 mt-0.5">Unlocks one 2-minute bite-sized action card per day so your first compost batch succeeds without odour.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <span id="diyProgressBadge" class="bg-white/15 border border-white/25 px-3 py-1.5 rounded-xl text-xs font-bold">
+                Day 1 / 7 Unlocked
+              </span>
+              <button onclick="simulateNextQuestDay()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold px-3 py-1.5 rounded-xl shadow transition" title="Demo helper to unlock the next day immediately">
+                + Unlock Next Day (Demo)
+              </button>
+            </div>
+          </div>
+
+          <!-- Completion Reward Banner -->
+          <div id="diyCompletionBanner" class="hidden bg-emerald-50 border border-emerald-300 rounded-2xl p-4 flex items-center gap-3 text-emerald-900">
+            <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg shrink-0">
+              <i class="fa-solid fa-award"></i>
+            </div>
+            <div>
+              <p class="font-bold text-sm">🏅 Certified Home Composter Unlocked!</p>
+              <p class="text-xs text-emerald-800">You completed the 7-Day Starter Guided Journey and earned +20 Bonus Green Points + Certified Badge on your WhatsApp Share Card!</p>
+            </div>
+          </div>
+
+          <!-- 7-Day Progressive Action Cards Grid -->
+          <div id="diyStepsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Populated dynamically by app.js -->
+          </div>
+
+          <!-- Memory Trick & Fertiliser Do / Don't Table -->
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-center gap-3">
+            <span class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-brain"></i>
+            </span>
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-amber-800" data-i18n="diy_memory_label">Memory Trick</p>
+              <p class="text-sm font-extrabold text-slate-900" data-i18n="diy_memory_text">H-L-L-T-W-H = Holes, Layer, Load, Top, Weekly mix, Harvest</p>
+            </div>
+          </div>
+
+          <div class="bg-green-50/70 border border-green-200 rounded-2xl p-5 space-y-4">
+            <h4 class="font-bold text-slate-900 text-base" data-i18n="diy_fert_title">Use Compost as Plant Fertiliser</h4>
+            <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-100 text-slate-800 border-b border-slate-200">
+                  <tr>
+                    <th class="p-3 font-bold text-green-800 w-1/2"><i class="fa-solid fa-circle-check mr-1"></i>DO</th>
+                    <th class="p-3 font-bold text-rose-700 w-1/2"><i class="fa-solid fa-circle-xmark mr-1"></i>DON'T</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-700">
+                  <tr>
+                    <td class="p-3">Mix 1:2 or 1:3 with regular soil before potting</td>
+                    <td class="p-3">Plant seeds directly in 100% pure compost</td>
+                  </tr>
+                  <tr>
+                    <td class="p-3">Check that compost is dark, crumbly, and smells earthy</td>
+                    <td class="p-3">Use wet, warm, or foul-smelling half-done waste</td>
+                  </tr>
+                  <tr>
+                    <td class="p-3">Add a handful around plant roots once every 3-4 weeks</td>
+                    <td class="p-3">Over-feed delicate saplings all at once</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Optional Data-Saver Video Section -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="font-bold text-slate-900 text-sm">Optional Video Tutorial (Data-Saver Mode)</h4>
+                <p class="text-xs text-slate-500">Click below only if you have internet and wish to watch a short demonstration.</p>
+              </div>
+              <button onclick="loadDIYVideo()" id="watchDiyVideoBtn" class="bg-green-700 hover:bg-green-800 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow transition flex items-center gap-2">
+                <i class="fa-solid fa-play"></i>
+                <span data-i18n="diy_watch_btn">Watch video</span>
+              </button>
+            </div>
+            <div id="diyVideoContainer" class="hidden pt-2"></div>
+          </div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- SUB-TAB 7: LEADERBOARD & COORDINATOR VERIFICATION       -->
+        <!-- ======================================================= -->
+        <div id="view-rewards" class="hidden p-5 sm:p-6 space-y-6">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h3 class="text-lg font-bold text-slate-900">Green Points & Community Leaderboard</h3>
+              <p class="text-xs sm:text-sm text-slate-600">Showcases unlocked Profile Frames & Leaderboard Titles from the Non-Cash Quiz Coin Store.</p>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 px-3.5 py-2 rounded-xl text-xs font-semibold text-amber-900">
+              <i class="fa-solid fa-shield-check text-amber-600 mr-1"></i> Anti-cheat: Verified points require coordinator code
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-5 space-y-4">
+              <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 space-y-3">
+                <h4 class="font-bold text-emerald-950 text-sm">Claim Verified Community Action Points</h4>
+                <p class="text-xs text-emerald-800">Enter the monthly code shared by your Apartment/Panchayat Waste Coordinator (Demo code: <code class="bg-white px-1.5 py-0.5 rounded font-bold">GREEN40</code>).</p>
+                <form onsubmit="verifyCommunityCode(event)" class="flex gap-2">
+                  <input type="text" id="coordinatorCodeInput" placeholder="Enter Code (e.g. GREEN40)" required
+                    class="flex-grow px-3 py-2 rounded-xl border border-emerald-300 bg-white text-xs uppercase font-bold focus:outline-none" />
+                  <button type="submit" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2 rounded-xl">Verify</button>
+                </form>
+                <p id="verifyFeedback" class="text-xs font-semibold hidden"></p>
+                <div id="priorityVerificationBanner" class="hidden bg-amber-100 border border-amber-300 rounded-xl p-2.5 text-xs font-bold text-amber-950">
+                  ⭐ Coordinator Priority Verification Pass Active for your Household!
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <h4 class="font-bold text-slate-900 text-sm">Community Sustainability Leaderboard</h4>
+                <button onclick="switchSubTab('coinstore')" class="text-xs text-amber-700 hover:text-amber-900 font-bold underline">
+                  Customize Frame & Title →
+                </button>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <tr>
+                      <th class="p-3">Rank</th>
+                      <th class="p-3">Household / Block</th>
+                      <th class="p-3">Waste Diverted</th>
+                      <th class="p-3">Green Points</th>
+                      <th class="p-3">Title & Badge</th>
+                    </tr>
+                  </thead>
+                  <tbody id="leaderboardTableBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- SUB-TAB 8: MULTILINGUAL AI WASTE HELPER              -->
+        <!-- ======================================================= -->
+        <div id="view-assistant" class="hidden p-5 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div class="flex items-center gap-2.5">
+              <span class="w-9 h-9 rounded-xl bg-green-700 text-white flex items-center justify-center">
+                <i class="fa-solid fa-robot"></i>
+              </span>
+              <div>
+                <h3 class="font-bold text-slate-900 text-base">Beginner-Friendly AI Waste & Compost Doctor</h3>
+                <p class="text-xs text-slate-600">Works offline & online in English, ಕನ್ನಡ (Kannada), and हिंदी (Hindi) — also accessible anytime from the bottom-right corner!</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Starter Questions -->
+          <div class="flex flex-wrap gap-2">
+            <button onclick="askQuickQuestion('Which waste goes in wet vs dry bin?')" class="text-xs bg-green-50 hover:bg-green-100 text-green-800 border border-green-200 px-3 py-1.5 rounded-full font-medium transition">Wet vs Dry Bin?</button>
+            <button onclick="askQuickQuestion('How do I start home composting cheaply?')" class="text-xs bg-green-50 hover:bg-green-100 text-green-800 border border-green-200 px-3 py-1.5 rounded-full font-medium transition">Start Home Composting?</button>
+            <button onclick="askQuickQuestion('My compost smells bad or has worms, how to fix?')" class="text-xs bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-3 py-1.5 rounded-full font-medium transition">Fix Bad Smell in Compost?</button>
+            <button onclick="askQuickQuestion('Can my house install a biogas plant?')" class="text-xs bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 px-3 py-1.5 rounded-full font-medium transition">Is Biogas Suitable for Me?</button>
+          </div>
+
+          <!-- UNLOCKABLE COMPOST DOCTOR DIAGNOSTIC PACK -->
+          <div id="compostDoctorProBar" class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-indigo-950">🩺 Compost Doctor Advanced Diagnostics:</span>
+              <span id="compostDoctorStatus" class="text-indigo-700">Locked (Unlock for 40 Coins in Coin Store)</span>
+            </div>
+            <div id="compostDoctorPrompts" class="hidden flex flex-wrap gap-1.5">
+              <button onclick="askQuickQuestion('Diagnose white fuzzy fungus vs harmful mold in compost')" class="bg-white border border-indigo-300 text-indigo-900 font-semibold px-2.5 py-1 rounded-lg">White Mold Check</button>
+              <button onclick="askQuickQuestion('How to manage monsoon excess moisture and leachate?')" class="bg-white border border-indigo-300 text-indigo-900 font-semibold px-2.5 py-1 rounded-lg">Monsoon Moisture Fix</button>
+              <button onclick="askQuickQuestion('Black soldier fly larvae vs housefly maggots')" class="bg-white border border-indigo-300 text-indigo-900 font-semibold px-2.5 py-1 rounded-lg">BSFL vs Maggots</button>
+            </div>
+            <button id="unlockCompostDocBtn" onclick="redeemStoreItem('compost_doctor', 40)" class="bg-indigo-600 text-white font-bold px-3 py-1 rounded-lg">Unlock (40 Coins)</button>
+          </div>
+
+          <div id="chatMessages" class="bg-slate-50 border border-slate-200 rounded-2xl p-4 h-64 overflow-y-auto custom-scroll space-y-3 text-xs sm:text-sm">
+            <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-none p-3.5 max-w-xl shadow-sm">
+              <p class="font-bold text-green-800 text-xs mb-1">Project 40 Waste Helper</p>
+              <p class="text-slate-700">Namaste! Ask me anything about kitchen waste segregation, home composting, bad odour fixes, or biogas suitability in <strong>English, ಕನ್ನಡ, or हिंदी</strong>.</p>
+            </div>
+          </div>
+
+          <form onsubmit="handleAssistantSubmit(event)" class="flex gap-2">
+            <input type="text" id="assistantInput" placeholder="Type your question here..." required
+              class="flex-grow px-4 py-3 rounded-xl border border-slate-300 text-xs sm:text-sm focus:ring-2 focus:ring-green-600 focus:outline-none" />
+            <button type="submit" class="bg-green-700 hover:bg-green-800 text-white font-bold px-5 py-3 rounded-xl text-xs sm:text-sm flex items-center gap-2">
+              <span>Ask</span>
+              <i class="fa-solid fa-paper-plane"></i>
+            </button>
+          </form>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- SUB-TAB 9: NON-CASH QUIZ COIN ECONOMY & REDEMPTION HUB  -->
+        <!-- ======================================================= -->
+        <div id="view-coinstore" class="hidden p-5 sm:p-6 space-y-6">
+          <!-- Strict Non-Cash Policy Banner -->
+          <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start gap-3">
+              <span class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center text-lg shrink-0">
+                <i class="fa-solid fa-coins"></i>
+              </span>
+              <div>
+                <h3 class="font-extrabold text-slate-900 text-base">Green Coin Quiz & Non-Cash Utility Hub</h3>
+                <p class="text-xs text-amber-950 mt-0.5">
+                  <strong>100% Non-Cash Educational & Community Utility Policy:</strong> Coins earned from quizzes can only be redeemed for in-app streak shields, simulators, pod boosters, cosmetic titles, and printable certificates. <strong>Zero cash value, no bank transfers, and no monetary payouts.</strong>
+                </p>
+              </div>
+            </div>
+            <div class="bg-white border border-amber-300 px-4 py-2.5 rounded-xl text-center shrink-0">
+              <p class="text-[11px] font-bold text-slate-500 uppercase">Your Balance</p>
+              <p class="text-2xl font-extrabold text-amber-600"><span id="storeCoinBalance">60</span> Coins</p>
+            </div>
+          </div>
+
+          <!-- PART A: INTERACTIVE MULTILINGUAL AWARENESS QUIZ -->
+          <div class="bg-gradient-to-br from-green-50 to-emerald-50 border border-green-200 rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-green-200/80 pb-3">
+              <div>
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-green-800 bg-green-200/70 px-2.5 py-0.5 rounded-full">Earn +15 Coins / Correct Answer</span>
+                <h4 class="font-bold text-slate-900 text-base mt-1">Daily Eco-Awareness Quiz (English / ಕನ್ನಡ / हिंदी)</h4>
+              </div>
+              <button onclick="nextQuizQuestion()" class="bg-white hover:bg-green-100 border border-green-300 text-green-900 text-xs font-bold px-3 py-1.5 rounded-xl">
+                Next Question →
+              </button>
+            </div>
+
+            <div id="quizCardBody" class="space-y-3">
+              <p id="quizQuestionText" class="font-bold text-slate-900 text-sm sm:text-base"></p>
+              <div id="quizOptionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+              <p id="quizFeedbackBox" class="hidden text-xs font-semibold p-3 rounded-xl"></p>
+            </div>
+          </div>
+
+          <!-- PART B: ALL 4 COIN-SPENDING CATEGORIES -->
+          <div class="space-y-5">
+            <h4 class="font-extrabold text-slate-900 text-base border-b border-slate-200 pb-2">Redeem Green Coins (4 Utility & Community Categories)</h4>
+
+            <!-- Category 1: Streak & Tool Power-Ups -->
+            <div class="space-y-3">
+              <h5 class="text-xs font-extrabold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
+                <i class="fa-solid fa-bolt text-emerald-600"></i> 1. Streak & Tool Power-Ups
+              </h5>
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col justify-between gap-3">
+                  <div>
+                    <span class="text-xl">🛡️</span>
+                    <h6 class="font-bold text-slate-900 text-sm mt-1">Extra Sunday Grace Pass</h6>
+                    <p class="text-slate-600 mt-1">Adds +1 Streak Shield protecting your daily waste/energy streak during travel or festivals.</p>
+                  </div>
+                  <button onclick="redeemStoreItem('grace_pass', 30)" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-2 rounded-xl">
+                    Redeem (30 Coins)
+                  </button>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col justify-between gap-3">
+                  <div>
+                    <span class="text-xl">⚡</span>
+                    <h6 class="font-bold text-slate-900 text-sm mt-1">Solar + BLDC vs. AC/Geyser Pack</h6>
+                    <p class="text-slate-600 mt-1">Unlocks advanced household appliance & solar load comparison simulator in Solar Portal.</p>
+                  </div>
+                  <button id="btn-buy-solar_sim_pack" onclick="redeemStoreItem('solar_sim_pack', 50)" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-2 rounded-xl">
+                    Redeem (50 Coins)
+                  </button>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col justify-between gap-3">
+                  <div>
+                    <span class="text-xl">🩺</span>
+                    <h6 class="font-bold text-slate-900 text-sm mt-1">Compost Doctor Diagnostic Pack</h6>
+                    <p class="text-slate-600 mt-1">Unlocks advanced troubleshooting prompts (white mold, monsoon moisture, BSFL) in AI Helper.</p>
+                  </div>
+                  <button id="btn-buy-compost_doctor" onclick="redeemStoreItem('compost_doctor', 40)" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-2 rounded-xl">
+                    Redeem (40 Coins)
+                  </button>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col justify-between gap-3">
+                  <div>
+                    <span class="text-xl">📌</span>
+                    <h6 class="font-bold text-slate-900 text-sm mt-1">Multilingual Shortcut Pin Pack</h6>
+                    <p class="text-slate-600 mt-1">Pins 1-tap Kannada (ಕನ್ನಡ), Hindi (हिंदी), & English guide shortcuts on your top dashboard.</p>
+                  </div>
+                  <button id="btn-buy-lang_pins" onclick="redeemStoreItem('lang_pins', 25)" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-2 rounded-xl">
+                    Redeem (25 Coins)
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Category 2: Community Goal & Cluster Boosters -->
+            <div class="space-y-3">
+              <h5 class="text-xs font-extrabold uppercase tracking-wider text-sky-800 flex items-center gap-1.5">
+                <i class="fa-solid fa-people-group text-sky-600"></i> 2. Community Goal & Cluster Boosters
+              </h5>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs">
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col justify-between gap-3">
+                  <div>
+                    <span class="text-xl">🚀</span>
+                    <h6 class="font-bold text-slate-900 text-sm mt-1">Green Pod Weekly Goal Booster (+5 kg Impact Weight)</h6>
+                    <p class="text-slate-600 mt-1">Contributes +5 kg bonus community impact weight toward your active Green Pod's 50 kg/week target.</p>
+                  </div>
+                  <button onclick="redeemStoreItem('pod_booster', 35)" class="w-full bg-sky-700 hover:bg-sky-800 text-white font-bold py-2 rounded-xl">
+                    Boost My Pod (35 Coins)
+                  </button>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col justify-between gap-3">
+                  <div>
+                    <span class="text-xl">✅</span>
+                    <h6 class="font-bold text-slate-900 text-sm mt-1">Coordinator Verification Priority Pass</h6>
+                    <p class="text-slate-600 mt-1">Flags your household/pod composting milestone for priority GREEN40 coordinator verification & awards +15 Green Points.</p>
+                  </div>
+                  <button id="btn-buy-coord_priority" onclick="redeemStoreItem('coord_priority', 45)" class="w-full bg-sky-700 hover:bg-sky-800 text-white font-bold py-2 rounded-xl">
+                    Activate Priority Pass (45 Coins)
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Category 3: Cosmetic & Identity Perks (Status & Recognition) -->
+            <div class="space-y-3">
+              <h5 class="text-xs font-extrabold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
+                <i class="fa-solid fa-crown text-amber-500"></i> 3. Cosmetic & Identity Perks (Frames & Leaderboard Titles)
+              </h5>
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
+                <div class="bg-white border border-amber-300 rounded-2xl p-4 flex flex-col justify-between gap-3">
+                  <div>
+                    <span class="text-xl">🌳</span>
+                    <h6 class="font-bold text-slate-900 text-sm mt-1">Golden Banyan Profile Frame</h6>
+                    <p class="text-slate-600 mt-1">Equips a gold-emerald aura frame on your profile chip & Community Leaderboard row.</p>
+                  </div>
+                  <button id="btn-buy-frame_banyan" onclick="redeemStoreItem('frame_banyan', 40)" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 rounded-xl">
+                    Unlock & Equip (40 Coins)
+                  </button>
+                </div>
+
+                <div class="bg-white border border-teal-300 rounded-2xl p-4 flex flex-col justify-between gap-3">
+                  <div>
+                    <span class="text-xl">🪷</span>
+                    <h6 class="font-bold text-slate-900 text-sm mt-1">Solar Lotus Profile Frame</h6>
+                    <p class="text-slate-600 mt-1">Equips a teal-amber solar frame on your profile chip & Community Leaderboard row.</p>
+                  </div>
+                  <button id="btn-buy-frame_lotus" onclick="redeemStoreItem('frame_lotus', 40)" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 rounded-xl">
+                    Unlock & Equip (40 Coins)
+                  </button>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col justify-between gap-3">
+                  <div>
+                    <span class="text-xl">🏅</span>
+                    <h6 class="font-bold text-slate-900 text-sm mt-1">Title: "Zero-Waste Champion"</h6>
+                    <p class="text-slate-600 mt-1">Displays this recognition title next to your name on the Leaderboard & WhatsApp Card.</p>
+                  </div>
+                  <button id="btn-buy-title_zerowaste" onclick="redeemStoreItem('title_zerowaste', 30)" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-2 rounded-xl">
+                    Unlock Title (30 Coins)
+                  </button>
+                </div>
+
+                <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col justify-between gap-3">
+                  <div>
+                    <span class="text-xl">☀️</span>
+                    <h6 class="font-bold text-slate-900 text-sm mt-1">Title: "Clean Energy Pioneer"</h6>
+                    <p class="text-slate-600 mt-1">Displays this recognition title next to your name on the Leaderboard & WhatsApp Card.</p>
+                  </div>
+                  <button id="btn-buy-title_pioneer" onclick="redeemStoreItem('title_pioneer', 30)" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-bold py-2 rounded-xl">
+                    Unlock Title (30 Coins)
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Category 4: Printable Eco-Certificates & Ward Toolkits -->
+            <div class="space-y-3">
+              <h5 class="text-xs font-extrabold uppercase tracking-wider text-purple-800 flex items-center gap-1.5">
+                <i class="fa-solid fa-certificate text-purple-600"></i> 4. Printable Eco-Certificates & Ward Recognition
+              </h5>
+              <div class="bg-white border border-purple-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+                <div class="flex items-start gap-3">
+                  <span class="text-2xl">📜</span>
+                  <div>
+                    <h6 class="font-bold text-slate-900 text-sm">Personalized Household Green Champion Certificate (PNG)</h6>
+                    <p class="text-slate-600 mt-0.5">Generates a high-resolution, printable Project 40 recognition certificate displaying your household name, wet waste diverted, and CO₂e saved.</p>
+                  </div>
+                </div>
+                <button onclick="redeemAndDownloadCertificate()" class="bg-purple-700 hover:bg-purple-800 text-white font-bold px-4 py-2.5 rounded-xl whitespace-nowrap shrink-0">
+                  Generate Certificate (60 Coins)
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- FLOATING AI WASTE BOT IN BOTTOM-RIGHT CORNER              -->
+  <!-- ========================================================= -->
+  <div id="floatingAiBotContainer" class="fixed bottom-28 md:bottom-20 right-4 sm:right-6 z-40 flex flex-col items-end gap-2.5">
+    <!-- Expandable Chat Window -->
+    <div id="floatingAiBotWindow" class="hidden w-[calc(100vw-2rem)] sm:w-96 bg-white rounded-2xl shadow-2xl border-2 border-green-600 overflow-hidden flex-col animate-bot-pop">
+      <!-- Bot Header -->
+      <div class="bg-gradient-to-r from-green-800 via-emerald-700 to-teal-700 text-white px-4 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center relative shrink-0">
+            <i class="fa-solid fa-robot text-lg text-lime-300"></i>
+            <span class="w-2.5 h-2.5 rounded-full bg-lime-400 border-2 border-green-800 absolute -bottom-0.5 -right-0.5"></span>
+          </div>
+          <div>
+            <h4 class="font-bold text-sm leading-tight">AI Waste & Compost Bot</h4>
+            <p class="text-[11px] text-green-100">Offline & Multilingual • EN / ಕನ್ನಡ / हिंदी</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="switchMainModule('w2e'); switchSubTab('assistant'); toggleFloatingBot(false);" class="text-green-100 hover:text-white hover:bg-white/10 p-1.5 rounded-lg text-xs transition" title="Open Full View">
+            <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
+          </button>
+          <button type="button" onclick="toggleFloatingBot(false)" class="text-green-100 hover:text-white hover:bg-white/10 p-1.5 rounded-lg text-sm transition" title="Minimize Bot">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Starter Prompt Chips -->
+      <div class="bg-emerald-50/90 border-b border-emerald-100 px-3 py-2 flex items-center gap-1.5 overflow-x-auto custom-scroll text-[11px]">
+        <button type="button" onclick="askFloatingBotQuestion('Which waste goes in wet vs dry bin?')" class="bg-white hover:bg-green-100 text-green-900 border border-green-200 px-2.5 py-1 rounded-full font-semibold whitespace-nowrap transition">Wet vs Dry?</button>
+        <button type="button" onclick="askFloatingBotQuestion('How do I start home composting cheaply?')" class="bg-white hover:bg-green-100 text-green-900 border border-green-200 px-2.5 py-1 rounded-full font-semibold whitespace-nowrap transition">Start Compost?</button>
+        <button type="button" onclick="askFloatingBotQuestion('My compost smells bad or has worms, how to fix?')" class="bg-white hover:bg-amber-100 text-amber-900 border border-amber-200 px-2.5 py-1 rounded-full font-semibold whitespace-nowrap transition">Fix Smell?</button>
+        <button type="button" onclick="askFloatingBotQuestion('Can my house install a biogas plant?')" class="bg-white hover:bg-sky-100 text-sky-900 border border-sky-200 px-2.5 py-1 rounded-full font-semibold whitespace-nowrap transition">Biogas Check?</button>
+      </div>
+
+      <!-- Unlockable Compost Doctor Bar (Shown when unlocked in Coin Store) -->
+      <div id="floatingCompostDoctorBar" class="hidden bg-indigo-50 border-b border-indigo-200 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto custom-scroll text-[10px]">
+        <span class="font-extrabold text-indigo-900 whitespace-nowrap">🩺 Doctor:</span>
+        <button type="button" onclick="askFloatingBotQuestion('Diagnose white fuzzy fungus vs harmful mold in compost')" class="bg-white border border-indigo-300 text-indigo-900 font-semibold px-2 py-0.5 rounded-md whitespace-nowrap">White Mold</button>
+        <button type="button" onclick="askFloatingBotQuestion('How to manage monsoon excess moisture and leachate?')" class="bg-white border border-indigo-300 text-indigo-900 font-semibold px-2 py-0.5 rounded-md whitespace-nowrap">Monsoon Fix</button>
+        <button type="button" onclick="askFloatingBotQuestion('Black soldier fly larvae vs housefly maggots')" class="bg-white border border-indigo-300 text-indigo-900 font-semibold px-2 py-0.5 rounded-md whitespace-nowrap">BSFL vs Maggots</button>
+      </div>
+
+      <!-- Chat Feed -->
+      <div id="floatingBotMessages" class="p-3.5 h-64 overflow-y-auto custom-scroll space-y-2.5 bg-slate-50 text-xs">
+        <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-none p-3 shadow-2xs">
+          <p class="font-bold text-green-800 text-[11px] mb-1">Project 40 AI Bot</p>
+          <p class="text-slate-700 leading-relaxed">Namaste! Ask me anything about wet/dry segregation, home composting, odour fixes, or biogas in <strong>English, ಕನ್ನಡ, or हिंदी</strong>.</p>
+        </div>
+      </div>
+
+      <!-- Input Form -->
+      <form onsubmit="handleFloatingBotSubmit(event)" class="p-2.5 bg-white border-t border-slate-200 flex items-center gap-2">
+        <input type="text" id="floatingBotInput" placeholder="Ask AI Waste Helper..." required
+          class="flex-grow px-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-green-600 focus:outline-none" />
+        <button type="submit" class="bg-green-700 hover:bg-green-800 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 transition shrink-0">
+          <i class="fa-solid fa-paper-plane"></i>
+        </button>
+      </form>
+    </div>
+
+    <!-- Bottom-Right Launcher Pill -->
+    <button type="button" id="floatingAiBotToggle" onclick="toggleFloatingBot()"
+      class="bg-gradient-to-r from-green-700 to-emerald-600 hover:from-green-800 hover:to-emerald-700 text-white font-bold px-4 py-3 rounded-full shadow-xl border-2 border-white flex items-center gap-2.5 transition transform hover:scale-105"
+      aria-label="Toggle AI Waste Helper Bot">
+      <span class="relative flex items-center justify-center">
+        <i class="fa-solid fa-robot text-lg text-lime-300"></i>
+        <span class="w-2.5 h-2.5 rounded-full bg-lime-400 animate-ping absolute -top-1 -right-1 opacity-75"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-lime-400 absolute -top-1 -right-1"></span>
+      </span>
+      <span class="text-xs sm:text-sm tracking-tight" data-i18n="ai_bot_btn">AI Waste Bot</span>
+      <i id="floatingBotToggleIcon" class="fa-solid fa-chevron-up text-xs text-green-100"></i>
+    </button>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- PERSISTENT 10-SECOND FLOATING ACTION BAR (MICRO-LOG)      -->
+  <!-- ========================================================= -->
+  <div id="floatingMicroLogBar" class="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t-2 border-green-600 shadow-[0_-8px_25px_rgba(0,0,0,0.08)] px-3 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-2">
+      <!-- Left: Label & Destination Toggles -->
+      <div class="flex items-center justify-between w-full md:w-auto gap-2">
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-green-600 animate-pulse"></span>
+          <span class="text-xs font-extrabold text-slate-900 whitespace-nowrap" data-i18n="micro_bar_label">10-Sec Wet Waste Log:</span>
+        </div>
+
+        <!-- One-Tap Handling Destination Toggles -->
+        <div class="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200 text-[11px] font-bold">
+          <button type="button" id="destBtn-diy" onclick="setMicroDestination('Put in DIY Bin')" class="px-2.5 py-1 rounded-lg bg-green-700 text-white transition whitespace-nowrap">
+            🪣 Put in DIY Bin
+          </button>
+          <button type="button" id="destBtn-collector" onclick="setMicroDestination('Handed to Collector')" class="px-2.5 py-1 rounded-lg text-slate-700 hover:bg-white transition whitespace-nowrap">
+            🚛 Handed to Collector
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: 3 Indian Household Wet-Waste Preset Buttons -->
+      <div class="grid grid-cols-3 gap-1.5 w-full md:w-auto">
+        <button type="button" onclick="quickMicroLog(0.5, 'Small Bowl')" class="bg-emerald-50 hover:bg-emerald-600 hover:text-white text-emerald-950 border border-emerald-300 font-bold text-[11px] sm:text-xs px-2.5 py-2 rounded-xl transition flex items-center justify-center gap-1 shadow-2xs">
+          <span>🥣</span>
+          <span>Small Bowl (~0.5 kg)</span>
+        </button>
+        <button type="button" onclick="quickMicroLog(1.2, 'Family Basket')" class="bg-green-100 hover:bg-green-700 hover:text-white text-green-950 border border-green-400 font-bold text-[11px] sm:text-xs px-2.5 py-2 rounded-xl transition flex items-center justify-center gap-1 shadow-2xs">
+          <span>🧺</span>
+          <span>Family Basket (~1.2 kg)</span>
+        </button>
+        <button type="button" onclick="quickMicroLog(2.5, 'Festival / Bulk')" class="bg-amber-50 hover:bg-amber-500 hover:text-slate-950 text-amber-950 border border-amber-300 font-bold text-[11px] sm:text-xs px-2.5 py-2 rounded-xl transition flex items-center justify-center gap-1 shadow-2xs">
+          <span>🎉</span>
+          <span>Festival / Bulk (~2.5 kg)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 1-CLICK WHATSAPP SUMMARY CARD MODAL (HTML5 CANVAS)        -->
+  <!-- ========================================================= -->
+  <div id="whatsappCardModal" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
+            <i class="fa-brands fa-whatsapp text-base"></i>
+          </span>
+          <h3 class="font-bold text-slate-900 text-base">1-Click WhatsApp Status / RWA Group Card</h3>
+        </div>
+        <button onclick="closeWhatsappCardModal()" class="text-slate-400 hover:text-slate-700 text-lg">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- HTML5 Canvas Rendered Share Card -->
+      <div class="rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-slate-900">
+        <canvas id="whatsappSummaryCanvas" width="800" height="440" class="w-full h-auto block"></canvas>
+      </div>
+
+      <!-- Pre-Formatted Shareable Caption -->
+      <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-950">
+        <p class="font-bold text-[11px] uppercase text-emerald-700 mb-1">Auto-Generated RWA Group Message:</p>
+        <p id="whatsappCaptionPreview" class="font-medium"></p>
+      </div>
+
+      <div class="flex flex-wrap gap-2 justify-end">
+        <button onclick="downloadWhatsappCardPng()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5">
+          <i class="fa-solid fa-download"></i> Download Card (PNG)
+        </button>
+        <button onclick="copyWhatsappCaption()" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5">
+          <i class="fa-solid fa-copy"></i> Copy Text
+        </button>
+        <a id="whatsappDirectShareLink" href="#" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5">
+          <i class="fa-brands fa-whatsapp"></i> Share on WhatsApp
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- LOGIN / REGISTER MODAL (SAVES USER PROGRESS)              -->
+  <!-- ========================================================= -->
+  <div id="authModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-8 h-8 rounded-lg bg-green-700 text-white flex items-center justify-center">
+            <i class="fa-solid fa-user-lock"></i>
+          </span>
+          <h3 class="font-bold text-slate-900 text-base">Sign In to Save Your Progress</h3>
+        </div>
+        <button onclick="closeAuthModal()" class="text-slate-400 hover:text-slate-700 text-lg">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-600">Create a household profile so your daily wet waste logs, Savings Jar, streaks, and Quiz Coins stay saved on this device and sync to Firestore when online.</p>
+
+      <form onsubmit="handleUserLogin(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Your Name / Family Alias</label>
+          <input type="text" id="loginName" placeholder="e.g., Ramesh Kumar / Flat 302" required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-green-600 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Email or Member ID</label>
+          <input type="text" id="loginEmail" placeholder="e.g., ramesh@example.com" required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-green-600 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Community Category</label>
+          <select id="loginCategory" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-green-600 focus:outline-none">
+            <option value="Individual Household">Individual Household</option>
+            <option value="Apartment Resident">Apartment Resident</option>
+            <option value="Village / Panchayat Member">Village / Panchayat Member</option>
+            <option value="Student / Volunteer">Student / Volunteer</option>
+          </select>
+        </div>
+        <button type="submit" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-3 rounded-xl shadow text-sm transition">
+          Save Profile & Continue
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="bg-slate-900 text-slate-400 text-xs py-5 px-4 mt-10">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+      <p class="text-slate-300 font-medium">Project 40 – Community Renewable Energy Awareness & Smart Waste-to-Energy Network</p>
+      <p>Offline-First PWA • HTML5, Tailwind, Chart.js, Leaflet & Firebase Auth/Firestore Sync</p>
+    </div>
+  </footer>
+
+  <!-- SCRIPTS -->
+  <script src="./firebase-sync.js"></script>
+  <script src="./app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
